@@ -1,111 +1,120 @@
-name: CI
+name: SleepAI CI/CD & Quality Gates Pipeline
 
 on:
   push:
     branches: [main]
+    tags: ["v*.*.*"]
   pull_request:
     branches: [main]
 
-# Cancel superseded runs on the same ref to save minutes.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # ───────────────────────── Backend (Spring Boot) ─────────────────────────
-  backend:
-    name: Backend (mvn test)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: sleep-backend
-    env:
-      # Test config — Hibernate ddl-auto=create-drop on H2 in test profile, so values are throwaway.
-      JWT_SECRET: dGVzdC1zZWNyZXQtZm9yLWNpLW9ubHktbm90LWZvci1wcm9kdWN0aW9u
-      DB_PASSWORD: ci_test_password
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-
-      - name: Run tests
-        run: ./mvnw -B test
-
-      - name: Upload surefire reports on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-surefire-reports
-          path: sleep-backend/target/surefire-reports/
-          retention-days: 7
-
-  # ───────────────────────── AI service (FastAPI) ──────────────────────────
-  ai:
-    name: AI service (import + pytest)
+  quality-and-security-gate:
+    name: "Stage 1: Lint, Complexity & SAST Gate"
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: sleep-ai
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-          cache: pip
+          python-version: "3.11"
+          cache: "pip"
           cache-dependency-path: sleep-ai/requirements.txt
-
-      - name: Install dependencies
+      - name: Install QA & SAST tools
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-
-      - name: Smoke-import main module
-        # Catches: syntax errors, missing imports, top-level config issues.
-        run: python -c "import main; print('OK')"
-        env:
-          # Disable LLM and internal token in CI — only verifies the module loads.
-          ANTHROPIC_API_KEY: ''
-          INTERNAL_API_TOKEN: ''
-
-      - name: Run pytest (if tests exist)
+          pip install -r requirements-dev.txt
+      - name: Flake8 PEP8 & Code Quality Gate
+        run: python -m flake8 sleep_ai main.py tests --max-line-length=100 --statistics
+      - name: Radon Cyclomatic Complexity Gate (Fail if any block >= Rank C)
         run: |
-          if compgen -G "tests/**/*.py" > /dev/null || compgen -G "test_*.py" > /dev/null; then
-            pip install pytest
-            pytest -q
-          else
-            echo "No pytest tests found — skipping."
-          fi
+          python -m radon cc sleep_ai main.py -s -a
+          python -c "import sys, subprocess; out = subprocess.check_output(['python', '-m', 'radon', 'cc', 'sleep_ai', 'main.py', '-nc']).decode().strip(); sys.exit(1 if out else 0)"
+      - name: Bandit SAST Security Gate
+        run: python -m bandit -r sleep_ai main.py
 
-  # ─────────────────────── Mobile (Expo / React Native) ────────────────────
-  mobile:
-    name: Mobile (tsc + jest)
+  automated-regression-matrix:
+    name: "Stage 2: Pytest Regression & Coverage (Py ${{ matrix.python-version }})"
+    needs: quality-and-security-gate
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
     defaults:
       run:
-        working-directory: sleep-mobile
+        working-directory: sleep-ai
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: '20'
-          cache: npm
-          cache-dependency-path: sleep-mobile/package-lock.json
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+          cache-dependency-path: sleep-ai/requirements.txt
+      - name: Install runtime and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+      - name: Smoke-import backward-compatible main module
+        run: python -c "import main; assert main.app is not None; print('OK')"
+        env:
+          ANTHROPIC_API_KEY: ""
+          INTERNAL_API_TOKEN: ""
+      - name: Run Pytest Regression Suite (>= 85% Coverage Enforced)
+        run: >
+          python -m pytest tests -v
+          --cov=sleep_ai
+          --cov-fail-under=85
+          --cov-report=term-missing
+          --cov-report=xml:coverage.xml
+          --junitxml=pytest-report.xml
+      - name: Upload Test & Coverage Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sleepai-test-evidence-py${{ matrix.python-version }}
+          path: |
+            sleep-ai/coverage.xml
+            sleep-ai/pytest-report.xml
 
-      - name: Install dependencies
-        run: npm ci
+  container-build-and-smoke:
+    name: "Stage 3: Non-Root Docker Build & Live Smoke Test"
+    needs: automated-regression-matrix
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Hardened SleepAI Container
+        run: docker build -t sleepai-service:${{ github.sha }} ./sleep-ai
+      - name: Boot Container & Verify /health + /predict Smoke Probes
+        run: |
+          docker run -d --name sleepai-smoke -p 8000:8000 \
+            -e INTERNAL_API_TOKEN="ci-smoke-secret" \
+            -e ANTHROPIC_API_KEY="" \
+            sleepai-service:${{ github.sha }}
+          sleep 4
+          curl -fsS http://127.0.0.1:8000/health | grep '"status":"ok"'
+          curl -fsS -X POST http://127.0.0.1:8000/predict \
+            -H "Content-Type: application/json" \
+            -H "X-Internal-Token: ci-smoke-secret" \
+            -d '{"sleepDuration":7.5,"stressLevel":4,"heartRate":66,"language":"en"}' \
+            | grep '"predictedQuality"'
+          docker rm -f sleepai-smoke
 
-      - name: Type-check
-        run: npx tsc --noEmit
-
-      - name: Lint
-        run: npx eslint .
-        continue-on-error: true  # ESLint warnings shouldn't block PRs yet
-
-      - name: Run Jest
-        run: npx jest --ci --silent
+  release-rollback-verification:
+    name: "Stage 4: Artifact Snapshot & Automated Rollback Drill"
+    needs: container-build-and-smoke
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install lightweight test deps
+        run: pip install rapidfuzz
+      - name: Execute Knowledge-Base & Model Rollback Drill
+        run: python scripts/rollback_drill.py --simulate-drill

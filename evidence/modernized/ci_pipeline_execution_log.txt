@@ -1,0 +1,132 @@
+SleepAI sleep-ai v2.2.0 Automated CI/CD Evidence
+Timestamp: 2026-12-18T14:21:23.107826+00:00
+
+=== [PASS] Stage 1a: Flake8 PEP8 & Code Quality Gate ===
+$ C:\Users\77077\AppData\Local\Programs\Python\Python39\python.exe -m flake8 sleep_ai main.py tests --max-line-length=100
+(0 issues)
+
+=== [PASS] Stage 1b: Radon Cyclomatic Complexity Gate (Target: 100% Rank A/B) ===
+$ C:\Users\77077\AppData\Local\Programs\Python\Python39\python.exe -m radon cc sleep_ai main.py -s -a
+sleep_ai\advice.py
+    F 92:0 generate_message - A (4)
+    F 84:0 _quality_tier_key - A (3)
+    F 78:0 get_awakenings_label - A (1)
+sleep_ai\api.py
+    F 20:0 create_app - A (4)
+sleep_ai\chat_engine.py
+    F 100:0 build_llm_messages - B (7)
+    M 72:4 KnowledgeBaseMatcher._fuzzy_matches - B (7)
+    M 136:4 LLMChatClient.reply - B (6)
+    C 115:0 LLMChatClient - A (5)
+    C 37:0 KnowledgeBaseMatcher - A (4)
+    M 57:4 KnowledgeBaseMatcher._exact_matches - A (4)
+    M 89:4 KnowledgeBaseMatcher.reply - A (4)
+    M 123:4 LLMChatClient.from_api_key - A (4)
+    C 166:0 SleepChatService - A (4)
+    M 173:4 SleepChatService.respond - A (4)
+    M 65:4 KnowledgeBaseMatcher._topic_matches_fuzzy - A (3)
+    M 40:4 KnowledgeBaseMatcher.__init__ - A (2)
+    M 45:4 KnowledgeBaseMatcher.from_json - A (2)
+    M 84:4 KnowledgeBaseMatcher.find_matching_topics - A (2)
+    M 118:4 LLMChatClient.__init__ - A (1)
+    M 169:4 SleepChatService.__init__ - A (1)
+sleep_ai\config.py
+    F 31:0 verify_internal_token - A (3)
+    C 10:0 Settings - A (3)
+    M 20:4 Settings.from_env - A (2)
+sleep_ai\predictor.py
+    M 185:4 SleepPredictor.shap_top_factors - A (5)
+    F 90:0 build_quality_frame - A (4)
+    F 114:0 build_phases_frame - A (4)
+    F 75:0 _init_shap_explainer - A (3)
+    C 147:0 SleepPredictor - A (3)
+    M 177:4 SleepPredictor._predict_phases - A (3)
+    M 205:4 SleepPredictor.predict - A (3)
+    F 65:0 _load_artifact - A (2)
+    M 171:4 SleepPredictor._predict_quality - A (2)
+    F 141:0 heuristic_quality_score - A (1)
+    M 150:4 SleepPredictor.__init__ - A (1)
+    M 161:4 SleepPredictor.from_directory - A (1)
+    M 168:4 SleepPredictor.is_loaded - A (1)
+sleep_ai\schemas.py
+    C 8:0 SleepDataInput - A (1)
+    C 23:0 SleepFactor - A (1)
+    C 28:0 SleepPredictionOutput - A (1)
+    C 39:0 SleepPredictionLegacy - A (1)
+    C 44:0 ChatRequest - A (1)
+    C 50:0 ChatResponse - A (1)
+
+42 blocks (classes, functions, methods) analyzed.
+Average complexity: A (2.8333333333333335)
+
+=== [PASS] Stage 1c: Bandit SAST Security Vulnerability Gate ===
+$ C:\Users\77077\AppData\Local\Programs\Python\Python39\python.exe -m bandit -r sleep_ai main.py
+Run started:2026-12-18 14:21:26.642953
+
+Test results:
+	No issues identified.
+
+Code scanned:
+	Total lines of code: 597
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 0
+		Medium: 0
+		High: 0
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 0
+		High: 0
+Files skipped (0):
+
+[main]	INFO	profile include tests: None
+[main]	INFO	profile exclude tests: None
+[main]	INFO	cli include tests: None
+[main]	INFO	cli exclude tests: None
+[main]	INFO	running on Python 3.9.13
+
+=== [PASS] Stage 2: Pytest Regression Suite & >=85% Coverage Gate ===
+$ C:\Users\77077\AppData\Local\Programs\Python\Python39\python.exe -m pytest tests -v --cov=sleep_ai --cov-fail-under=85 --cov-report=term-missing
+============================= test session starts =============================
+platform win32 -- Python 3.9.13, pytest-8.4.2, pluggy-1.6.0 -- C:\Users\77077\AppData\Local\Programs\Python\Python39\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\77077\.gemini\antigravity\scratch\sft7303-sleepai-reengineering\sleep-ai
+plugins: anyio-4.12.1, cov-7.1.0
+collecting ... collected 10 items
+
+tests/test_advice_and_predictor.py::test_generate_message_localized_and_zero_exercise_bugfix PASSED [ 10%]
+tests/test_advice_and_predictor.py::test_awakenings_labels_all_languages PASSED [ 20%]
+tests/test_advice_and_predictor.py::test_feature_frames_preserve_nan_and_cyclical_bedtime PASSED [ 30%]
+tests/test_advice_and_predictor.py::test_predictor_heuristic_fallback_when_models_missing PASSED [ 40%]
+tests/test_advice_and_predictor.py::test_predictor_with_real_trained_pkl_models PASSED [ 50%]
+tests/test_advice_and_predictor.py::test_shap_top_factors_and_error_resilience PASSED [ 60%]
+tests/test_chat_and_api.py::test_verify_internal_token_modes PASSED      [ 70%]
+tests/test_chat_and_api.py::test_kb_matcher_exact_fuzzy_and_fallback PASSED [ 80%]
+tests/test_chat_and_api.py::test_llm_client_message_builder_and_graceful_fallback PASSED [ 90%]
+tests/test_chat_and_api.py::test_api_health_root_auth_predict_and_chat PASSED [100%]
+
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.9.13-final-0 _______________
+
+Name                      Stmts   Miss  Cover   Missing
+-------------------------------------------------------
+sleep_ai\__init__.py          1      0   100%
+sleep_ai\advice.py           23      0   100%
+sleep_ai\api.py              45      2    96%   80-81
+sleep_ai\chat_engine.py     102     12    88%   11-12, 74, 77, 124-134
+sleep_ai\config.py           21      2    90%   21-22
+sleep_ai\predictor.py        97      8    92%   70-72, 77, 81-84
+sleep_ai\schemas.py          36      0   100%
+-------------------------------------------------------
+TOTAL                       325     24    93%
+Required test coverage of 85% reached. Total coverage: 92.62%
+============================= 10 passed in 8.71s ==============================
+
+=== [PASS] Stage 3: Live ASGI Smoke Gate ===
+Health probe: HTTP 200 {'status': 'ok', 'model_loaded': True, 'version': '2.2.0'}
+Predict probe: HTTP 200 quality=61.2 rem=9.2% deep=19.3%

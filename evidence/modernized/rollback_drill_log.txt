@@ -1,0 +1,9 @@
+SleepAI sleep-ai v2.2.0 Automated Release & Rollback Verification Drill
+Executed UTC: 2026-12-18T14:21:41.195743+00:00
+--------------------------------------------------------------------------
+[STEP 1] Active production knowledge_base.json verified: 15 CBT-I topics.
+[STEP 2] Pre-release artifact snapshot created in 1.66 ms.
+[STEP 3] Simulated faulty canary release v2.2.1-rc1: loaded topics dropped to 0 (expected 15)!
+[STEP 4] Post-deploy topic-count invariant FAILED -> Triggering automated rollback!
+[STEP 5] Rollback completed in 80.66 ms (RTO target < 60,000 ms). Topics restored=15/15, RPO=0.
+RESULT: PASS - Zero-data-loss artifact rollback verified.
